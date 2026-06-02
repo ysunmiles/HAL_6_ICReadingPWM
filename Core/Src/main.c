@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "stm32f1xx_hal_tim.h"
 #include "tim.h"
 #include "gpio.h"
 
@@ -33,6 +34,7 @@
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
+#define TIM3_INPUT_CLOCK_HZ 1000000U
 /* USER CODE BEGIN PD */
 
 /* USER CODE END PD */
@@ -45,7 +47,11 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-
+volatile uint32_t capture_period = 0;
+volatile uint32_t capture_high = 0;
+volatile uint8_t capture_ready = 0;
+volatile uint32_t measured_freq = 0;
+volatile uint32_t measured_duty = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -89,14 +95,18 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_TIM2_Init();
+  MX_TIM3_Init();
   /* USER CODE BEGIN 2 */
   OLED_Init();
   OLED_Clear();
 
-  OLED_ShowString(1, 1, "PWM Value:");
-  OLED_ShowString(2, 5, "/1000");
+  OLED_ShowString(1, 1, "Freq:    Hz");
+  OLED_ShowString(2, 1, "Duty:   %");
 
-  HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_2);
+  HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_1);
+  HAL_TIM_Base_Start(&htim3);
+  HAL_TIM_IC_Start_IT(&htim3, TIM_CHANNEL_1);
+  HAL_TIM_IC_Start_IT(&htim3, TIM_CHANNEL_2);
 
   /* USER CODE END 2 */
 
@@ -104,18 +114,24 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    for (uint8_t pwm_value = 25; pwm_value <= 125; pwm_value += 1)
+    if (capture_ready)
     {
-      __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_2, pwm_value);
-      OLED_ShowNum(2, 2, pwm_value, 3);
-      HAL_Delay(50);
+      capture_ready = 0;
+      if (capture_period != 0)
+      {
+        measured_freq = TIM3_INPUT_CLOCK_HZ / capture_period;
+        measured_duty = (capture_high * 100U + capture_period / 2U) / capture_period;
+      }
+      else
+      {
+        measured_freq = 0;
+        measured_duty = 0;
+      }
+
+      OLED_ShowNum(1, 6, measured_freq, 4);
+      OLED_ShowNum(2, 6, measured_duty, 3);
     }
-    for (uint8_t pwm_value = 125; pwm_value >= 25; pwm_value -= 1)
-    {
-      __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_2, pwm_value);
-      OLED_ShowNum(2, 2, pwm_value, 3);
-      HAL_Delay(50);
-    }
+
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -170,6 +186,23 @@ void SystemClock_Config(void)
   * @brief  This function is executed in case of error occurrence.
   * @retval None
   */
+void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim)
+{
+  if (htim->Instance == TIM3)
+  {
+    uint32_t cc1 = __HAL_TIM_GET_FLAG(htim, TIM_FLAG_CC1);
+    if (cc1 != RESET)
+    {
+      capture_period = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_1);
+      capture_high = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_2);
+      if (capture_period != 0)
+      {
+        capture_ready = 1;
+      }
+    }
+  }
+}
+
 void Error_Handler(void)
 {
   /* USER CODE BEGIN Error_Handler_Debug */
