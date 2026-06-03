@@ -34,7 +34,6 @@
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
-
 /* USER CODE BEGIN PD */
 
 /* USER CODE END PD */
@@ -47,7 +46,10 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-
+uint32_t CapturePeriod = 0;
+uint32_t CaptureDuty = 0;
+uint32_t Freq = 0;
+uint32_t Duty = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -98,8 +100,12 @@ int main(void)
 
   OLED_ShowString(1, 1, "Freq: 1000Hz");
   OLED_ShowString(2, 1, "Duty: 30%");
+  OLED_ShowString(3, 1, "Freq: xxxxHz");
+  OLED_ShowString(4, 1, "Duty: xx%");
 
   HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_1);
+  HAL_TIM_IC_Start_IT(&htim3, TIM_CHANNEL_1);
+  HAL_TIM_IC_Start_IT(&htim3, TIM_CHANNEL_2);
 
   /* USER CODE END 2 */
 
@@ -107,7 +113,8 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    
+    OLED_ShowNum(3, 7, Freq, 4);
+    OLED_ShowNum(4, 7, Duty, 2);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -156,29 +163,32 @@ void SystemClock_Config(void)
 
 /* USER CODE BEGIN 4 */
 
+void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim)
+{
+  if (htim->Instance == TIM3)
+  {
+    if (htim->Channel == HAL_TIM_ACTIVE_CHANNEL_1)
+    {
+      // CH1 上升沿
+      CapturePeriod = HAL_TIM_ReadCapturedValue(&htim3, TIM_CHANNEL_1) + 1;
+      //或者 CapturePeriod = __HAL_TIM_GET_COMPARE(htim, TIM_CHANNEL_1);
+      Freq = 72000000/ (TIM3->PSC + 1) / CapturePeriod;
+    }
+    else if (htim->Channel == HAL_TIM_ACTIVE_CHANNEL_2)
+    {
+      // CH2 下降沿
+      CaptureDuty = HAL_TIM_ReadCapturedValue(&htim3, TIM_CHANNEL_2) + 1;
+      //或者 CaptureDuty = __HAL_TIM_GET_COMPARE(htim, TIM_CHANNEL_2);
+      Duty = CaptureDuty * 100 / CapturePeriod;
+    }
+  }
+}
 /* USER CODE END 4 */
 
 /**
   * @brief  This function is executed in case of error occurrence.
   * @retval None
   */
-void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim)
-{
-  if (htim->Instance == TIM3)
-  {
-    uint32_t cc1 = __HAL_TIM_GET_FLAG(htim, TIM_FLAG_CC1);
-    if (cc1 != RESET)
-    {
-      capture_period = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_1);
-      capture_high = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_2);
-      if (capture_period != 0)
-      {
-        capture_ready = 1;
-      }
-    }
-  }
-}
-
 void Error_Handler(void)
 {
   /* USER CODE BEGIN Error_Handler_Debug */
