@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "stm32f1xx_hal.h"
 #include "stm32f1xx_hal_tim.h"
 #include "tim.h"
 #include "gpio.h"
@@ -46,10 +47,10 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-uint32_t CapturePeriod = 0;
-uint32_t CaptureDuty = 0;
-uint32_t Freq = 0;
-uint32_t Duty = 0;
+volatile uint32_t CapturePeriod = 1;
+volatile uint32_t CaptureDuty = 0;
+volatile uint32_t Freq = 0;
+volatile uint32_t Duty = 0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -115,6 +116,7 @@ int main(void)
   {
     OLED_ShowNum(3, 7, Freq, 4);
     OLED_ShowNum(4, 7, Duty, 2);
+    HAL_Delay(100);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
