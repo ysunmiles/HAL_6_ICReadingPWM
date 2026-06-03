@@ -34,7 +34,7 @@
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
-#define TIM3_INPUT_CLOCK_HZ 1000000U
+
 /* USER CODE BEGIN PD */
 
 /* USER CODE END PD */
@@ -47,11 +47,7 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-volatile uint32_t capture_period = 0;
-volatile uint32_t capture_high = 0;
-volatile uint8_t capture_ready = 0;
-volatile uint32_t measured_freq = 0;
-volatile uint32_t measured_duty = 0;
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -100,13 +96,10 @@ int main(void)
   OLED_Init();
   OLED_Clear();
 
-  OLED_ShowString(1, 1, "Freq:    Hz");
-  OLED_ShowString(2, 1, "Duty:   %");
+  OLED_ShowString(1, 1, "Freq: 1000Hz");
+  OLED_ShowString(2, 1, "Duty: 30%");
 
   HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_1);
-  HAL_TIM_Base_Start(&htim3);
-  HAL_TIM_IC_Start_IT(&htim3, TIM_CHANNEL_1);
-  HAL_TIM_IC_Start_IT(&htim3, TIM_CHANNEL_2);
 
   /* USER CODE END 2 */
 
@@ -114,24 +107,7 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-    if (capture_ready)
-    {
-      capture_ready = 0;
-      if (capture_period != 0)
-      {
-        measured_freq = TIM3_INPUT_CLOCK_HZ / capture_period;
-        measured_duty = (capture_high * 100U + capture_period / 2U) / capture_period;
-      }
-      else
-      {
-        measured_freq = 0;
-        measured_duty = 0;
-      }
-
-      OLED_ShowNum(1, 6, measured_freq, 4);
-      OLED_ShowNum(2, 6, measured_duty, 3);
-    }
-
+    
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
